@@ -10,10 +10,9 @@ import pickle
 # Set Streamlit page config first thing
 st.set_page_config(page_title="EV Forecast", layout="wide")
 
-# === Load model ===
+#load model
 model = joblib.load('forecasting_ev_model.pkl')
-
-# === Styling ===
+#styling
 st.markdown("""
     <style>
         body {
@@ -26,33 +25,26 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-# Display image after config and styles
-# Stylized title using markdown + HTML
 st.markdown("""
     <div style='text-align: center; font-size: 36px; font-weight: bold; color: #FFFFFF; margin-top: 20px;'>
         🔮 EV Adoption Forecaster for a County in Washington State
     </div>
 """, unsafe_allow_html=True)
-
 # Welcome subtitle
 st.markdown("""
     <div style='text-align: center; font-size: 22px; font-weight: bold; padding-top: 10px; margin-bottom: 25px; color: #FFFFFF;'>
         Welcome to the Electric Vehicle (EV) Adoption Forecast tool.
     </div>
 """, unsafe_allow_html=True)
-
 # Image
 st.image("ev-car-factory.jpg", use_container_width=True)
-
 # Instruction line
 st.markdown("""
     <div style='text-align: left; font-size: 22px; padding-top: 10px; color: #FFFFFF;'>
         Select a county and see the forecasted EV adoption trend for the next 3 years.
     </div>
 """, unsafe_allow_html=True)
-
-
-# === Load data (must contain historical values, features, etc.) ===
+#load data
 @st.cache_data
 def load_data():
     df = pd.read_csv("preprocessed_ev_data.csv")
@@ -60,8 +52,7 @@ def load_data():
     return df
 
 df = load_data()
-
-# === County dropdown ===
+#country dropdown
 county_list = sorted(df['County'].dropna().unique().tolist())
 county = st.selectbox("Select a County", county_list)
 
@@ -71,8 +62,7 @@ if county not in df['County'].unique():
 
 county_df = df[df['County'] == county].sort_values("Date")
 county_code = county_df['county_encoded'].iloc[0]
-
-# === Forecasting ===
+#forecasting
 historical_ev = list(county_df['Electric Vehicle (EV) Total'].values[-6:])
 cumulative_ev = list(np.cumsum(historical_ev))
 months_since_start = county_df['months_since_start'].max()
@@ -105,7 +95,6 @@ for i in range(1, forecast_horizon + 1):
 
     pred = model.predict(pd.DataFrame([new_row]))[0]
     future_rows.append({"Date": forecast_date, "Predicted EV Total": round(pred)})
-
     historical_ev.append(pred)
     if len(historical_ev) > 6:
         historical_ev.pop(0)
@@ -113,8 +102,7 @@ for i in range(1, forecast_horizon + 1):
     cumulative_ev.append(cumulative_ev[-1] + pred)
     if len(cumulative_ev) > 6:
         cumulative_ev.pop(0)
-
-# === Combine Historical + Forecast for Cumulative Plot ===
+# Combine Historical and Forecast for Cumulative Plot
 historical_cum = county_df[['Date', 'Electric Vehicle (EV) Total']].copy()
 historical_cum['Source'] = 'Historical'
 historical_cum['Cumulative EV'] = historical_cum['Electric Vehicle (EV) Total'].cumsum()
@@ -127,8 +115,7 @@ combined = pd.concat([
     historical_cum[['Date', 'Cumulative EV', 'Source']],
     forecast_df[['Date', 'Cumulative EV', 'Source']]
 ], ignore_index=True)
-
-# === Plot Cumulative Graph ===
+#Plot Cumulative Graph
 st.subheader(f"📊 Cumulative EV Forecast for {county} County")
 fig, ax = plt.subplots(figsize=(12, 6))
 for label, data in combined.groupby('Source'):
@@ -142,8 +129,7 @@ fig.patch.set_facecolor('#1c1c1c')
 ax.tick_params(colors='white')
 ax.legend()
 st.pyplot(fig)
-
-# === Compare historical and forecasted cumulative EVs ===
+#Compare historical and forecasted cumulative EVs
 historical_total = historical_cum['Cumulative EV'].iloc[-1]
 forecasted_total = forecast_df['Cumulative EV'].iloc[-1]
 
@@ -153,9 +139,7 @@ if historical_total > 0:
     st.success(f"Based on the graph, EV adoption in **{county}** is expected to show a **{trend} of {forecast_growth_pct:.2f}%** over the next 3 years.")
 else:
     st.warning("Historical EV total is zero, so percentage forecast change can't be computed.")
-
-
-# === New: Compare up to 3 counties ===
+#New: Compare up to 3 counties
 st.markdown("---")
 st.header("Compare EV Adoption Trends for up to 3 Counties")
 
@@ -172,7 +156,6 @@ if multi_counties:
         cum_ev = list(np.cumsum(hist_ev))
         months_since = cty_df['months_since_start'].max()
         last_date = cty_df['Date'].max()
-
         future_rows_cty = []
         for i in range(1, forecast_horizon + 1):
             forecast_date = last_date + pd.DateOffset(months=i)
@@ -205,7 +188,6 @@ if multi_counties:
             cum_ev.append(cum_ev[-1] + pred)
             if len(cum_ev) > 6:
                 cum_ev.pop(0)
-
         hist_cum = cty_df[['Date', 'Electric Vehicle (EV) Total']].copy()
         hist_cum['Cumulative EV'] = hist_cum['Electric Vehicle (EV) Total'].cumsum()
 
@@ -219,7 +201,6 @@ if multi_counties:
 
         combined_cty['County'] = cty
         comparison_data.append(combined_cty)
-
     # Combine all counties data for plotting
     comp_df = pd.concat(comparison_data, ignore_index=True)
 
@@ -237,7 +218,6 @@ if multi_counties:
     ax.tick_params(colors='white')
     ax.legend(title="County")
     st.pyplot(fig)
-    
     # Display % growth for selected counties ===
     growth_summaries = []
     for cty in multi_counties:
@@ -254,7 +234,6 @@ if multi_counties:
     # Join all in one sentence and show with st.success
     growth_sentence = " | ".join(growth_summaries)
     st.success(f"Forecasted EV adoption growth over next 3 years — {growth_sentence}")
-
 st.success("Forecast complete")
 
 st.markdown("Prepared for the **AICTE Internship Cycle 2 by S4F**")
